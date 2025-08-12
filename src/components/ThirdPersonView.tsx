@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
+// @ts-ignore - OrbitControls types may be missing
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { WorldMapManager } from '../utils/WorldMapManager';
 import { VehicleController } from '../simulation/VehicleController';
 
@@ -85,8 +86,7 @@ export function ThirdPersonView({ worldMap, vehicle }: ThirdPersonViewProps) {
     const vehicleMesh = new THREE.Mesh(
       vehicleGeometry,
       new THREE.MeshBasicMaterial({ 
-        color: 0x00ff00,
-        emissive: 0x00ff00
+        color: 0x00ff00
       })
     );
     vehicleMesh.rotation.z = Math.PI / 2; // Point forward
@@ -154,7 +154,7 @@ export function ThirdPersonView({ worldMap, vehicle }: ThirdPersonViewProps) {
       }
 
       // Update vehicle position every frame
-      if (vehicle && sceneRef.current.vehicleMesh) {
+      if (vehicle && sceneRef.current?.vehicleMesh) {
         sceneRef.current.vehicleMesh.position.copy(vehicle.position);
         sceneRef.current.vehicleMesh.rotation.y = -vehicle.heading * Math.PI / 180 + Math.PI / 2;
       }

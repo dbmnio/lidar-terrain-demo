@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
+// @ts-ignore - OrbitControls types may be missing
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TerrainGenerator } from '../simulation/TerrainGenerator';
 import { VehicleController } from '../simulation/VehicleController';
 import { PointCloud } from '../simulation/LiDARSimulator';
