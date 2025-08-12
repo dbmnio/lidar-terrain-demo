@@ -1,19 +1,21 @@
 ## **Implementation Plan: LiDAR Terrain Visualization Demo**
 
-### **Phase 1: Backend Server Setup (Day 1-2)**
+> **Updated**: Simplified to Next.js architecture for easy Vercel deployment. See DEPLOYMENT_PLAN.md for details.
 
-#### **Task 1.1: Create Node.js/Express Server**
-```javascript
-// server/index.js structure
+### **Phase 1: Next.js App Setup with Integrated API (Day 1-2)**
+
+#### **Task 1.1: Create Next.js Application**
+```bash
+# Initialize with Next.js 14 app router
 ```
-- [ ] Initialize Node.js project with Express
-- [ ] Set up CORS for browser access
-- [ ] Create basic health check endpoint
-- [ ] Configure port 3001 for backend
+- [ ] Initialize Next.js project with TypeScript
+- [ ] Install Three.js dependencies
+- [ ] Set up app directory structure
+- [ ] Configure for Vercel deployment
 
 #### **Task 1.2: Terrain Generation System**
-```javascript
-// server/terrain/TerrainGenerator.js
+```typescript
+// lib/terrain/TerrainGenerator.ts
 class TerrainGenerator {
   constructor(width = 200, height = 200, resolution = 1) {
     this.width = width;
@@ -53,8 +55,8 @@ class TerrainGenerator {
 - [ ] Add configurable terrain parameters (roughness, scale)
 
 #### **Task 1.3: LiDAR Simulation**
-```javascript
-// server/lidar/LiDARSimulator.js
+```typescript
+// lib/lidar/LiDARSimulator.ts
 class LiDARSimulator {
   constructor(terrain) {
     this.terrain = terrain;
@@ -113,8 +115,8 @@ class LiDARSimulator {
 - [ ] Add intensity value simulation
 
 #### **Task 1.4: Vehicle Movement Simulation**
-```javascript
-// server/vehicle/VehicleController.js
+```typescript
+// lib/vehicle/VehicleController.ts
 class VehicleController {
   constructor(terrain) {
     this.terrain = terrain;
@@ -159,10 +161,10 @@ class VehicleController {
 - [ ] Create GPS coordinate conversion
 - [ ] Add keyboard control endpoint (stretch goal)
 
-#### **Task 1.5: Data API Endpoint**
-```javascript
-// server/routes/lidar.js
-app.get('/api/lidar/current', (req, res) => {
+#### **Task 1.5: Data API Routes**
+```typescript
+// app/api/lidar/current/route.ts
+export async function GET() {
   const pointCloud = lidarSimulator.generatePointCloud();
   const gpsData = vehicleController.getGPSData();
   
@@ -180,27 +182,27 @@ app.get('/api/lidar/current', (req, res) => {
   });
 });
 ```
-- [ ] Create `/api/lidar/current` endpoint
-- [ ] Create `/api/terrain/mesh` endpoint (for ground truth view)
-- [ ] Add data compression (optional)
-- [ ] Implement polling rate limiter
+- [ ] Create `/api/lidar/current` route
+- [ ] Create `/api/terrain/mesh` route (for ground truth view)
+- [ ] Add NextResponse for JSON serialization
+- [ ] Implement server-side caching for performance
 
 ---
 
-### **Phase 2: Frontend Foundation (Day 2-3)**
+### **Phase 2: Frontend Components (Day 2-3)**
 
-#### **Task 2.1: React App Setup**
-```javascript
-// frontend/src/App.js structure
+#### **Task 2.1: App Page Setup**
+```typescript
+// app/page.tsx - main application
 ```
-- [ ] Create React app with Create-React-App or Vite
+- [ ] Create main page component
 - [ ] Install dependencies: three, @react-three/fiber, @react-three/drei
-- [ ] Set up basic layout with view containers
+- [ ] Set up layout with view containers
 - [ ] Create navigation/control panel component
 
 #### **Task 2.2: Data Management**
-```javascript
-// frontend/src/services/LiDARDataService.js
+```typescript
+// lib/services/LiDARDataService.ts
 class LiDARDataService {
   constructor() {
     this.worldMap = new Map(); // Accumulated point cloud data
@@ -209,7 +211,7 @@ class LiDARDataService {
   }
   
   async fetchCurrentData() {
-    const response = await fetch('http://localhost:3001/api/lidar/current');
+    const response = await fetch('/api/lidar/current'); // Same domain, no CORS
     const data = await response.json();
     
     this.currentFrame = data;
@@ -240,8 +242,8 @@ class LiDARDataService {
 - [ ] Implement trajectory tracking
 
 #### **Task 2.3: Three.js Scene Manager**
-```javascript
-// frontend/src/components/SceneManager.js
+```typescript
+// lib/utils/SceneManager.ts
 class SceneManager {
   constructor(container) {
     this.scene = new THREE.Scene();
@@ -293,8 +295,8 @@ class SceneManager {
 ### **Phase 3: View Components (Day 3-4)**
 
 #### **Task 3.1: First-Person View**
-```javascript
-// frontend/src/components/FirstPersonView.js
+```typescript
+// components/FirstPersonView.tsx
 function FirstPersonView({ currentData }) {
   const mountRef = useRef(null);
   const sceneRef = useRef(null);
@@ -356,8 +358,8 @@ function FirstPersonView({ currentData }) {
 - [ ] Implement height-based coloring
 
 #### **Task 3.2: Third-Person World View**
-```javascript
-// frontend/src/components/ThirdPersonView.js
+```typescript
+// components/ThirdPersonView.tsx
 function ThirdPersonView({ worldMap, trajectory }) {
   // Similar setup but with OrbitControls
   
@@ -391,11 +393,11 @@ function ThirdPersonView({ worldMap, trajectory }) {
 - [ ] Implement LOD for distant chunks
 
 #### **Task 3.3: Ground Truth View**
-```javascript
-// frontend/src/components/GroundTruthView.js
+```typescript
+// components/GroundTruthView.tsx
 function GroundTruthView() {
   useEffect(() => {
-    fetch('http://localhost:3001/api/terrain/mesh')
+    fetch('/api/terrain/mesh')
       .then(res => res.json())
       .then(data => {
         const geometry = new THREE.PlaneGeometry(
@@ -428,8 +430,8 @@ function GroundTruthView() {
 ### **Phase 4: UI Controls & Polish (Day 4-5)**
 
 #### **Task 4.1: Control Panel**
-```javascript
-// frontend/src/components/ControlPanel.js
+```typescript
+// components/ControlPanel.tsx
 function ControlPanel({ onViewChange, stats }) {
   return (
     <div className="control-panel">
@@ -466,7 +468,7 @@ function ControlPanel({ onViewChange, stats }) {
 
 #### **Task 4.2: Layout & Styling**
 ```css
-/* frontend/src/App.css */
+/* app/globals.css */
 .app-container {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -519,51 +521,61 @@ function ControlPanel({ onViewChange, stats }) {
 - [ ] Create interesting terrain features
 - [ ] Record demo video
 - [ ] Prepare talking points about extensibility
-- [ ] Deploy to GitHub Pages (frontend) and Heroku/Railway (backend)
+- [ ] Deploy to Vercel with single command: `vercel`
 
 ---
 
 ## **File Structure**
 ```
-project/
-├── backend/
-│   ├── server.js
+terra-firma-lidar/
+├── app/
+│   ├── page.tsx              # Main app page
+│   ├── layout.tsx            # Root layout
+│   ├── globals.css           # Global styles
+│   └── api/                  # API routes
+│       ├── lidar/
+│       │   └── current/
+│       │       └── route.ts
+│       └── terrain/
+│           └── mesh/
+│               └── route.ts
+├── components/
+│   ├── FirstPersonView.tsx
+│   ├── ThirdPersonView.tsx
+│   ├── GroundTruthView.tsx
+│   └── ControlPanel.tsx
+├── lib/
 │   ├── terrain/
-│   │   └── TerrainGenerator.js
+│   │   └── TerrainGenerator.ts
 │   ├── lidar/
-│   │   └── LiDARSimulator.js
+│   │   └── LiDARSimulator.ts
 │   ├── vehicle/
-│   │   └── VehicleController.js
-│   └── routes/
-│       └── api.js
-│
-└── frontend/
-    ├── src/
-    │   ├── App.js
-    │   ├── components/
-    │   │   ├── FirstPersonView.js
-    │   │   ├── ThirdPersonView.js
-    │   │   ├── GroundTruthView.js
-    │   │   └── ControlPanel.js
-    │   ├── services/
-    │   │   └── LiDARDataService.js
-    │   └── utils/
-    │       └── SceneManager.js
-    └── public/
+│   │   └── VehicleController.ts
+│   ├── services/
+│   │   └── LiDARDataService.ts
+│   └── utils/
+│       └── SceneManager.ts
+├── public/                   # Static assets
+├── package.json
+├── tsconfig.json
+├── next.config.js
+└── vercel.json              # Optional Vercel config
 ```
 
 ## **Quick Start Commands**
 ```bash
-# Backend
-cd backend
-npm init -y
-npm install express cors
-npm install -D nodemon
-npm start
+# Create Next.js app
+npx create-next-app@latest terra-firma-lidar --typescript --tailwind --app
+cd terra-firma-lidar
 
-# Frontend
-cd frontend
-npx create-react-app . # or npm create vite@latest
+# Install dependencies
 npm install three @react-three/fiber @react-three/drei
-npm start
+npm install simplex-noise @types/three
+
+# Development
+npm run dev  # Visit http://localhost:3000
+
+# Deploy to Vercel
+npm install -g vercel
+vercel  # Follow prompts for instant deployment
 ```
