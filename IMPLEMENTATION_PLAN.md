@@ -1,144 +1,145 @@
 ## **Implementation Plan: LiDAR Terrain Visualization Demo**
 
-> **Updated**: Simplified to Next.js architecture for easy Vercel deployment. See DEPLOYMENT_PLAN.md for details.
+> **Updated**: Frontend-only architecture - everything runs in the browser! No backend needed.
 
-### **Phase 1: Next.js App Setup with Integrated API (Day 1-2)**
+### **Phase 1: Frontend App Setup with Client-Side Simulation (Day 1-2)**
 
-#### **Task 1.1: Create Next.js Application**
+#### **Task 1.1: Create React Application**
 ```bash
-# Initialize with Next.js 14 app router
+# Initialize with Vite for fast development
 ```
-- [ ] Initialize Next.js project with TypeScript
+- [ ] Initialize Vite + React + TypeScript project
 - [ ] Install Three.js dependencies
-- [ ] Set up app directory structure
-- [ ] Configure for Vercel deployment
+- [ ] Set up component structure
+- [ ] Configure for static deployment (GitHub Pages, Vercel, Netlify)
 
 #### **Task 1.2: Terrain Generation System**
 ```typescript
-// lib/terrain/TerrainGenerator.ts
+// src/simulation/TerrainGenerator.ts
+import * as THREE from 'three';
+import { createNoise2D } from 'simplex-noise';
+
 class TerrainGenerator {
-  constructor(width = 200, height = 200, resolution = 1) {
-    this.width = width;
-    this.height = height;
-    this.resolution = resolution;
-    this.heightMap = this.generateHeightMap();
-  }
+  mesh: THREE.Mesh;
   
-  generateHeightMap() {
-    // Use Perlin noise or simple sine waves for terrain
-    const heights = [];
-    for (let x = 0; x < this.width; x++) {
-      heights[x] = [];
-      for (let y = 0; y < this.height; y++) {
-        // Multi-octave noise for realistic terrain
-        heights[x][y] = 
-          Math.sin(x * 0.05) * 10 +                    // Large hills
-          Math.sin(x * 0.1) * Math.cos(y * 0.1) * 5 +  // Medium features
-          Math.random() * 2;                           // Small noise
-      }
+  constructor(size = 200, resolution = 100) {
+    const geometry = new THREE.PlaneGeometry(size, size, resolution, resolution);
+    const noise = createNoise2D();
+    
+    // Generate height map directly on mesh vertices
+    const positions = geometry.attributes.position.array;
+    for (let i = 0; i < positions.length; i += 3) {
+      const x = positions[i];
+      const y = positions[i + 1];
+      
+      // Multi-octave noise for realistic terrain
+      const height = 
+        noise(x * 0.01, y * 0.01) * 10 +    // Large features
+        noise(x * 0.05, y * 0.05) * 3 +     // Medium details
+        noise(x * 0.2, y * 0.2) * 0.5;      // Fine details
+      
+      positions[i + 2] = height;
     }
-    return heights;
-  }
-  
-  getHeightAt(x, y) {
-    // Bilinear interpolation for smooth height queries
-    const gridX = Math.floor(x / this.resolution);
-    const gridY = Math.floor(y / this.resolution);
-    // ... interpolation logic
-    return interpolatedHeight;
+    
+    geometry.computeVertexNormals();
+    
+    // Create mesh with height-based coloring
+    const material = new THREE.MeshStandardMaterial({ vertexColors: true });
+    this.mesh = new THREE.Mesh(geometry, material);
+    this.mesh.rotation.x = -Math.PI / 2; // Rotate to XZ plane
   }
 }
 ```
-- [ ] Implement height map generation using Perlin noise
-- [ ] Add height query method with interpolation
-- [ ] Create method to get surface normal at any point
-- [ ] Add configurable terrain parameters (roughness, scale)
+- [ ] Create THREE.PlaneGeometry with subdivision
+- [ ] Apply simplex noise for height variations
+- [ ] Add vertex colors based on height
+- [ ] Rotate mesh to XZ plane for proper orientation
 
 #### **Task 1.3: LiDAR Simulation**
 ```typescript
-// lib/lidar/LiDARSimulator.ts
+// src/simulation/LiDARSimulator.ts
+import * as THREE from 'three';
+
 class LiDARSimulator {
-  constructor(terrain) {
+  private raycaster = new THREE.Raycaster();
+  private terrain: THREE.Mesh;
+  
+  config = {
+    range: 50,              // meters
+    horizontalFOV: 360,     // degrees
+    verticalFOV: 30,        // degrees  
+    horizontalRes: 0.5,     // degrees between rays
+    verticalRes: 1,         // degrees between rays
+    noiseLevel: 0.1        // meters of random noise
+  };
+  
+  constructor(terrain: THREE.Mesh) {
     this.terrain = terrain;
-    this.position = { x: 100, y: 100, z: 0 };
-    this.config = {
-      range: 50,              // meters
-      horizontalFOV: 360,     // degrees
-      verticalFOV: 30,        // degrees  
-      horizontalRes: 0.5,     // degrees between rays
-      verticalRes: 1,         // degrees between rays
-      noiseLevel: 0.1        // meters of random noise
-    };
+    this.raycaster.far = this.config.range;
   }
   
-  generatePointCloud() {
-    const points = [];
+  generatePointCloud(position: THREE.Vector3, heading: number) {
+    const points: THREE.Vector3[] = [];
+    const colors: number[] = [];
     
     // Cast rays in spherical pattern
-    for (let azimuth = 0; azimuth < this.config.horizontalFOV; azimuth += this.config.horizontalRes) {
-      for (let elevation = -15; elevation < 15; elevation += this.config.verticalRes) {
-        const point = this.castRay(azimuth, elevation);
-        if (point) points.push(point);
+    for (let az = 0; az < this.config.horizontalFOV; az += this.config.horizontalRes) {
+      for (let el = -15; el < 15; el += this.config.verticalRes) {
+        const direction = this.getDirection(az + heading, el);
+        this.raycaster.set(position, direction);
+        
+        // Use Three.js raycaster directly on the terrain mesh
+        const intersects = this.raycaster.intersectObject(this.terrain);
+        
+        if (intersects.length > 0) {
+          const point = intersects[0].point.clone();
+          
+          // Add noise
+          point.x += (Math.random() - 0.5) * this.config.noiseLevel;
+          point.y += (Math.random() - 0.5) * this.config.noiseLevel;
+          point.z += (Math.random() - 0.5) * this.config.noiseLevel;
+          
+          points.push(point);
+          
+          // Color by height
+          const normalized = (point.y + 10) / 20;
+          colors.push(normalized, 0.3, 1 - normalized);
+        }
       }
     }
     
-    return points;
-  }
-  
-  castRay(azimuth, elevation) {
-    // Convert angles to direction vector
-    const dir = {
-      x: Math.cos(elevation * Math.PI/180) * Math.cos(azimuth * Math.PI/180),
-      y: Math.cos(elevation * Math.PI/180) * Math.sin(azimuth * Math.PI/180),
-      z: Math.sin(elevation * Math.PI/180)
-    };
-    
-    // Raycast against terrain
-    const intersection = this.terrain.raycast(this.position, dir, this.config.range);
-    
-    if (intersection) {
-      // Add noise
-      return {
-        x: intersection.x + (Math.random() - 0.5) * this.config.noiseLevel,
-        y: intersection.y + (Math.random() - 0.5) * this.config.noiseLevel,
-        z: intersection.z + (Math.random() - 0.5) * this.config.noiseLevel,
-        intensity: Math.random() * 255
-      };
-    }
-    return null;
+    return { points, colors };
   }
 }
 ```
+- [ ] Use THREE.Raycaster for terrain intersection
 - [ ] Implement spherical ray casting pattern
-- [ ] Add ray-terrain intersection logic
-- [ ] Implement configurable noise addition
-- [ ] Add intensity value simulation
+- [ ] Add configurable noise to simulate sensor error
+- [ ] Return point positions with height-based colors
 
 #### **Task 1.4: Vehicle Movement Simulation**
 ```typescript
-// lib/vehicle/VehicleController.ts
+// src/simulation/VehicleController.ts
 class VehicleController {
-  constructor(terrain) {
-    this.terrain = terrain;
-    this.position = { x: 100, y: 100, z: 0 };
-    this.velocity = { x: 0, y: 0 };
-    this.speed = 2; // m/s
-    this.heading = 0; // degrees
-  }
+  position = new THREE.Vector3(0, 2, 0);
+  velocity = new THREE.Vector3();
+  speed = 2; // m/s
+  heading = 0; // degrees
   
-  update(deltaTime) {
+  update(deltaTime: number) {
     // Simple movement pattern (circle, figure-8, or keyboard control)
     this.heading += 10 * deltaTime; // Circular path
     
-    this.velocity.x = Math.cos(this.heading * Math.PI/180) * this.speed;
-    this.velocity.y = Math.sin(this.heading * Math.PI/180) * this.speed;
+    const rad = this.heading * Math.PI / 180;
+    this.velocity.x = Math.cos(rad) * this.speed;
+    this.velocity.z = Math.sin(rad) * this.speed;
     
     this.position.x += this.velocity.x * deltaTime;
-    this.position.y += this.velocity.y * deltaTime;
+    this.position.z += this.velocity.z * deltaTime;
     
-    // Constrain to 2m above terrain
-    const groundHeight = this.terrain.getHeightAt(this.position.x, this.position.y);
-    this.position.z = groundHeight + 2;
+    // Vehicle stays at constant height above terrain
+    // (In real implementation, would raycast down to find ground)
+    this.position.y = 2; // 2m above ground
     
     return this.getGPSData();
   }
@@ -156,94 +157,88 @@ class VehicleController {
   }
 }
 ```
-- [ ] Implement basic movement patterns (circle, random walk)
-- [ ] Add terrain following (maintain 2m height)
+- [ ] Implement circular movement pattern
+- [ ] Add figure-8 and random walk patterns
 - [ ] Create GPS coordinate conversion
-- [ ] Add keyboard control endpoint (stretch goal)
+- [ ] Add keyboard controls for manual driving
 
-#### **Task 1.5: Data API Routes**
+#### **Task 1.5: Simulation Loop**
 ```typescript
-// app/api/lidar/current/route.ts
-export async function GET() {
-  const pointCloud = lidarSimulator.generatePointCloud();
-  const gpsData = vehicleController.getGPSData();
+// src/App.tsx
+function App() {
+  const [terrain] = useState(() => new TerrainGenerator());
+  const [lidar] = useState(() => new LiDARSimulator(terrain.mesh));
+  const [vehicle] = useState(() => new VehicleController());
+  const [worldMap] = useState(() => new Map<string, PointCloud>());
   
-  res.json({
-    timestamp: Date.now(),
-    gps: gpsData,
-    pointCloud: {
-      points: pointCloud,  // Array of {x, y, z, intensity}
-      pointCount: pointCloud.length
-    },
-    config: {
-      maxRange: lidarSimulator.config.range,
-      position: lidarSimulator.position
-    }
+  useAnimationFrame((deltaTime) => {
+    // Update vehicle position
+    vehicle.update(deltaTime);
+    
+    // Generate new point cloud at vehicle position
+    const pointCloud = lidar.generatePointCloud(
+      vehicle.position,
+      vehicle.heading
+    );
+    
+    // Accumulate in world map
+    const gridKey = getGridKey(vehicle.position);
+    worldMap.set(gridKey, pointCloud);
   });
-});
+}
 ```
-- [ ] Create `/api/lidar/current` route
-- [ ] Create `/api/terrain/mesh` route (for ground truth view)
-- [ ] Add NextResponse for JSON serialization
-- [ ] Implement server-side caching for performance
+- [ ] Create animation frame loop
+- [ ] Update vehicle position each frame
+- [ ] Generate point cloud from current position
+- [ ] Accumulate points in spatial grid structure
 
 ---
 
-### **Phase 2: Frontend Components (Day 2-3)**
+### **Phase 2: View Components (Day 2-3)**
 
-#### **Task 2.1: App Page Setup**
+#### **Task 2.1: App Layout**
 ```typescript
-// app/page.tsx - main application
+// src/App.tsx - main application
 ```
-- [ ] Create main page component
+- [ ] Create main app component with grid layout
 - [ ] Install dependencies: three, @react-three/fiber, @react-three/drei
-- [ ] Set up layout with view containers
-- [ ] Create navigation/control panel component
+- [ ] Set up 2x2 grid for multiple views
+- [ ] Initialize simulation objects
 
-#### **Task 2.2: Data Management**
+#### **Task 2.2: Point Cloud Accumulation**
 ```typescript
-// lib/services/LiDARDataService.ts
-class LiDARDataService {
-  constructor() {
-    this.worldMap = new Map(); // Accumulated point cloud data
-    this.currentFrame = null;
-    this.trajectory = [];
-  }
+// src/utils/WorldMapManager.ts
+class WorldMapManager {
+  private worldMap = new Map<string, PointCloud>();
+  private trajectory: THREE.Vector3[] = [];
   
-  async fetchCurrentData() {
-    const response = await fetch('/api/lidar/current'); // Same domain, no CORS
-    const data = await response.json();
-    
-    this.currentFrame = data;
-    this.integrateIntoWorldMap(data);
-    
-    return data;
-  }
-  
-  integrateIntoWorldMap(data) {
-    // Convert points to world coordinates using GPS position
-    const worldPoints = this.transformToWorld(data.pointCloud.points, data.gps);
-    
+  addPointCloud(position: THREE.Vector3, pointCloud: PointCloud) {
     // Simple grid-based accumulation
-    const gridKey = `${Math.floor(data.gps.localPosition.x/10)}_${Math.floor(data.gps.localPosition.y/10)}`;
+    const gridKey = `${Math.floor(position.x/10)}_${Math.floor(position.z/10)}`;
     
     if (!this.worldMap.has(gridKey)) {
-      this.worldMap.set(gridKey, []);
+      this.worldMap.set(gridKey, pointCloud);
+    } else {
+      // Merge with existing points (with decimation if needed)
+      const existing = this.worldMap.get(gridKey)!;
+      this.mergePointClouds(existing, pointCloud);
     }
     
-    this.worldMap.get(gridKey).push(...worldPoints);
-    this.trajectory.push(data.gps.localPosition);
+    this.trajectory.push(position.clone());
   }
+  
+  getWorldMap() { return this.worldMap; }
+  getTrajectory() { return this.trajectory; }
 }
 ```
-- [ ] Implement polling mechanism (setInterval)
-- [ ] Create point cloud accumulation logic
-- [ ] Add coordinate transformation methods
-- [ ] Implement trajectory tracking
+- [ ] Create spatial grid for point organization
+- [ ] Implement point cloud merging logic
+- [ ] Add decimation for performance
+- [ ] Track vehicle trajectory path
 
-#### **Task 2.3: Three.js Scene Manager**
+#### **Task 2.3: Three.js Scene Setup**
 ```typescript
-// lib/utils/SceneManager.ts
+// src/utils/SceneManager.ts
 class SceneManager {
   constructor(container) {
     this.scene = new THREE.Scene();
@@ -292,7 +287,7 @@ class SceneManager {
 
 ---
 
-### **Phase 3: View Components (Day 3-4)**
+### **Phase 3: Visualization Views (Day 3-4)**
 
 #### **Task 3.1: First-Person View**
 ```typescript
@@ -395,35 +390,31 @@ function ThirdPersonView({ worldMap, trajectory }) {
 #### **Task 3.3: Ground Truth View**
 ```typescript
 // components/GroundTruthView.tsx
-function GroundTruthView() {
+function GroundTruthView({ terrain, vehicle }) {
   useEffect(() => {
-    fetch('/api/terrain/mesh')
-      .then(res => res.json())
-      .then(data => {
-        const geometry = new THREE.PlaneGeometry(
-          data.width,
-          data.height,
-          data.width - 1,
-          data.height - 1
-        );
-        
-        // Apply height map to vertices
-        const positions = geometry.attributes.position.array;
-        for (let i = 0; i < data.heights.length; i++) {
-          positions[i * 3 + 2] = data.heights[i];
-        }
-        
-        geometry.computeVertexNormals();
-        const mesh = new THREE.Mesh(geometry, heightColorMaterial);
-        scene.add(mesh);
-      });
-  }, []);
+    // Add the terrain mesh directly - it's already available!
+    scene.add(terrain.mesh.clone());
+    
+    // Add vehicle indicator
+    const vehicleGeometry = new THREE.BoxGeometry(1, 0.5, 2);
+    const vehicleMesh = new THREE.Mesh(
+      vehicleGeometry,
+      new THREE.MeshBasicMaterial({ color: 0x00ff00 })
+    );
+    scene.add(vehicleMesh);
+    
+    // Update vehicle position each frame
+    const animate = () => {
+      vehicleMesh.position.copy(vehicle.position);
+      vehicleMesh.rotation.y = vehicle.heading * Math.PI / 180;
+    };
+  }, [terrain, vehicle]);
 }
 ```
-- [ ] Fetch and render actual terrain mesh
-- [ ] Apply height-based coloring
-- [ ] Add camera controls
-- [ ] Show current vehicle position
+- [ ] Render terrain mesh directly (no fetching needed)
+- [ ] Add vehicle visualization
+- [ ] Implement orbit camera controls
+- [ ] Update vehicle position in real-time
 
 ---
 
@@ -513,7 +504,7 @@ function ControlPanel({ onViewChange, stats }) {
 
 #### **Task 5.2: Documentation**
 - [ ] Write README with setup instructions
-- [ ] Document API endpoints
+- [ ] Document simulation parameters
 - [ ] Create architecture diagram
 - [ ] Add code comments
 
@@ -521,61 +512,53 @@ function ControlPanel({ onViewChange, stats }) {
 - [ ] Create interesting terrain features
 - [ ] Record demo video
 - [ ] Prepare talking points about extensibility
-- [ ] Deploy to Vercel with single command: `vercel`
+- [ ] Deploy to GitHub Pages, Vercel, or Netlify
 
 ---
 
 ## **File Structure**
 ```
 terra-firma-lidar/
-├── app/
-│   ├── page.tsx              # Main app page
-│   ├── layout.tsx            # Root layout
-│   ├── globals.css           # Global styles
-│   └── api/                  # API routes
-│       ├── lidar/
-│       │   └── current/
-│       │       └── route.ts
-│       └── terrain/
-│           └── mesh/
-│               └── route.ts
-├── components/
-│   ├── FirstPersonView.tsx
-│   ├── ThirdPersonView.tsx
-│   ├── GroundTruthView.tsx
-│   └── ControlPanel.tsx
-├── lib/
-│   ├── terrain/
-│   │   └── TerrainGenerator.ts
-│   ├── lidar/
-│   │   └── LiDARSimulator.ts
-│   ├── vehicle/
-│   │   └── VehicleController.ts
-│   ├── services/
-│   │   └── LiDARDataService.ts
+├── src/
+│   ├── App.tsx                    # Main app component
+│   ├── components/
+│   │   ├── FirstPersonView.tsx    # LiDAR point cloud view
+│   │   ├── ThirdPersonView.tsx    # Accumulated world map
+│   │   ├── GroundTruthView.tsx    # Full terrain mesh
+│   │   └── ControlPanel.tsx       # UI controls
+│   ├── simulation/
+│   │   ├── TerrainGenerator.ts    # Creates THREE.Mesh terrain
+│   │   ├── LiDARSimulator.ts      # Raycasts against mesh
+│   │   └── VehicleController.ts   # Handles movement
 │   └── utils/
-│       └── SceneManager.ts
-├── public/                   # Static assets
+│       ├── SceneManager.ts        # Three.js setup
+│       └── WorldMapManager.ts     # Point cloud accumulation
+├── public/                        # Static assets
+├── index.html
 ├── package.json
 ├── tsconfig.json
-├── next.config.js
-└── vercel.json              # Optional Vercel config
+└── vite.config.ts                # Vite configuration
 ```
 
 ## **Quick Start Commands**
 ```bash
-# Create Next.js app
-npx create-next-app@latest terra-firma-lidar --typescript --tailwind --app
+# Create Vite + React + TypeScript app
+npm create vite@latest terra-firma-lidar -- --template react-ts
 cd terra-firma-lidar
 
 # Install dependencies
 npm install three @react-three/fiber @react-three/drei
-npm install simplex-noise @types/three
+npm install simplex-noise
+npm install -D @types/three
 
 # Development
-npm run dev  # Visit http://localhost:3000
+npm run dev  # Visit http://localhost:5173
 
-# Deploy to Vercel
-npm install -g vercel
-vercel  # Follow prompts for instant deployment
+# Build for production
+npm run build
+
+# Deploy to GitHub Pages
+npx gh-pages -d dist
+
+# Or deploy to Vercel/Netlify (drag & drop dist folder)
 ```
