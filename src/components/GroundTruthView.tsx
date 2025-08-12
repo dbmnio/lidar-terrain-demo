@@ -2,18 +2,24 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
 import { TerrainGenerator } from '../simulation/TerrainGenerator';
+import { VehicleController } from '../simulation/VehicleController';
+import { PointCloud } from '../simulation/LiDARSimulator';
 
 interface GroundTruthViewProps {
   terrain: TerrainGenerator;
+  vehicle?: VehicleController;
+  currentPointCloud?: PointCloud;
 }
 
-export function GroundTruthView({ terrain }: GroundTruthViewProps) {
+export function GroundTruthView({ terrain, vehicle, currentPointCloud }: GroundTruthViewProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<{
     scene: THREE.Scene;
     camera: THREE.PerspectiveCamera;
     renderer: THREE.WebGLRenderer;
     controls: OrbitControls;
+    vehicleMesh?: THREE.Mesh;
+    pointCloudMesh?: THREE.Points;
   }>();
 
   useEffect(() => {
@@ -71,13 +77,73 @@ export function GroundTruthView({ terrain }: GroundTruthViewProps) {
     gridHelper.position.y = -10;
     scene.add(gridHelper);
 
+    // Add vehicle mesh if vehicle exists
+    let vehicleMesh: THREE.Mesh | undefined;
+    if (vehicle) {
+      const vehicleGeometry = new THREE.BoxGeometry(2, 1, 4);
+      vehicleMesh = new THREE.Mesh(
+        vehicleGeometry,
+        new THREE.MeshStandardMaterial({ 
+          color: 0x00ff00,
+          emissive: 0x00ff00,
+          emissiveIntensity: 0.2
+        })
+      );
+      vehicleMesh.castShadow = true;
+      scene.add(vehicleMesh);
+    }
+
+    // Add point cloud visualization
+    const pointCloudGeometry = new THREE.BufferGeometry();
+    const pointCloudMaterial = new THREE.PointsMaterial({
+      size: 0.2,
+      vertexColors: true,
+      opacity: 0.8,
+      transparent: true
+    });
+    const pointCloudMesh = new THREE.Points(pointCloudGeometry, pointCloudMaterial);
+    scene.add(pointCloudMesh);
+
     // Store references
-    sceneRef.current = { scene, camera, renderer, controls };
+    sceneRef.current = { scene, camera, renderer, controls, vehicleMesh, pointCloudMesh };
 
     // Animation loop
     const animate = () => {
       requestAnimationFrame(animate);
       controls.update();
+
+      // Update vehicle position
+      if (vehicle && sceneRef.current?.vehicleMesh) {
+        sceneRef.current.vehicleMesh.position.copy(vehicle.position);
+        sceneRef.current.vehicleMesh.rotation.y = vehicle.heading * Math.PI / 180;
+      }
+
+      // Update point cloud
+      if (currentPointCloud && sceneRef.current?.pointCloudMesh) {
+        const positions = new Float32Array(currentPointCloud.points.length * 3);
+        const colors = new Float32Array(currentPointCloud.colors.length);
+        
+        currentPointCloud.points.forEach((point, i) => {
+          positions[i * 3] = point.x;
+          positions[i * 3 + 1] = point.y;
+          positions[i * 3 + 2] = point.z;
+        });
+        
+        currentPointCloud.colors.forEach((color, i) => {
+          colors[i] = color;
+        });
+        
+        sceneRef.current.pointCloudMesh.geometry.setAttribute(
+          'position', 
+          new THREE.BufferAttribute(positions, 3)
+        );
+        sceneRef.current.pointCloudMesh.geometry.setAttribute(
+          'color', 
+          new THREE.BufferAttribute(colors, 3)
+        );
+        sceneRef.current.pointCloudMesh.geometry.computeBoundingSphere();
+      }
+
       renderer.render(scene, camera);
     };
     animate();
@@ -100,7 +166,7 @@ export function GroundTruthView({ terrain }: GroundTruthViewProps) {
       }
       renderer.dispose();
     };
-  }, [terrain]);
+  }, [terrain, vehicle, currentPointCloud]);
 
   return (
     <div 

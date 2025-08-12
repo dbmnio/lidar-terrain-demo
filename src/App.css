@@ -17,39 +17,122 @@ body {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #1a1a1a;
+  background: #0a0a0a;
+}
+
+.header {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 10px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.3);
 }
 
 .app-title {
   color: white;
-  text-align: center;
-  padding: 10px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   font-size: 24px;
   font-weight: bold;
   text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
 }
 
-.view-container {
+.stats-bar {
+  display: flex;
+  gap: 20px;
+  color: white;
+  font-family: monospace;
+  font-size: 14px;
+}
+
+.stats-bar span {
+  background: rgba(0,0,0,0.2);
+  padding: 5px 10px;
+  border-radius: 5px;
+}
+
+.views-grid {
   flex: 1;
-  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 2px;
+  background: #1a1a1a;
   overflow: hidden;
 }
 
-.info-panel {
-  background: rgba(0, 0, 0, 0.8);
-  color: white;
-  padding: 15px;
-  font-family: monospace;
-  font-size: 14px;
-  border-top: 1px solid #333;
+.view-container {
+  position: relative;
+  background: #000;
+  border: 1px solid #333;
+  overflow: hidden;
 }
 
-.info-panel p {
-  margin: 5px 0;
-}
-
-.info-panel p:first-child {
-  color: #4ade80;
+.view-label {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  padding: 5px 10px;
+  border-radius: 5px;
+  font-size: 12px;
   font-weight: bold;
+  z-index: 10;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  border: 1px solid #444;
+}
+
+.control-panel {
+  background: #1a1a1a;
+  color: white;
+  padding: 15px 20px;
+  display: flex;
+  gap: 30px;
+  border-top: 2px solid #333;
+  font-family: monospace;
+  font-size: 12px;
+}
+
+.info-section {
+  flex: 1;
+}
+
+.info-section h3 {
+  color: #667eea;
+  margin-bottom: 8px;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.info-section p {
+  margin: 4px 0;
+  color: #ccc;
+}
+
+.info-section p:first-of-type {
+  color: #4ade80;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .views-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .control-panel {
+    flex-direction: column;
+    gap: 15px;
+  }
+  
+  .header {
+    flex-direction: column;
+    gap: 10px;
+  }
+  
+  .stats-bar {
+    width: 100%;
+    justify-content: center;
+  }
 }

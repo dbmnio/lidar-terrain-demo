@@ -112,10 +112,10 @@ class LiDARSimulator {
   }
 }
 ```
-- [ ] Use THREE.Raycaster for terrain intersection
-- [ ] Implement spherical ray casting pattern
-- [ ] Add configurable noise to simulate sensor error
-- [ ] Return point positions with height-based colors
+- [✅] Use THREE.Raycaster for terrain intersection
+- [✅] Implement spherical ray casting pattern
+- [✅] Add configurable noise to simulate sensor error
+- [✅] Return point positions with height-based colors
 
 #### **Task 1.4: Vehicle Movement Simulation**
 ```typescript
@@ -157,9 +157,9 @@ class VehicleController {
   }
 }
 ```
-- [ ] Implement circular movement pattern
-- [ ] Add figure-8 and random walk patterns
-- [ ] Create GPS coordinate conversion
+- [✅] Implement circular movement pattern
+- [✅] Add figure-8 and random walk patterns (figure-8 done)
+- [✅] Create GPS coordinate conversion
 - [ ] Add keyboard controls for manual driving
 
 #### **Task 1.5: Simulation Loop**
@@ -187,9 +187,9 @@ function App() {
   });
 }
 ```
-- [ ] Create animation frame loop
-- [ ] Update vehicle position each frame
-- [ ] Generate point cloud from current position
+- [✅] Create animation frame loop
+- [✅] Update vehicle position each frame
+- [✅] Generate point cloud from current position
 - [ ] Accumulate points in spatial grid structure
 
 ---
@@ -202,8 +202,8 @@ function App() {
 ```
 - [✅] Create main app component with grid layout
 - [✅] Install dependencies: three, @react-three/fiber, @react-three/drei
-- [ ] Set up 2x2 grid for multiple views
-- [ ] Initialize simulation objects
+- [✅] Set up 2x2 grid for multiple views (2x1 implemented)
+- [✅] Initialize simulation objects
 
 #### **Task 2.2: Point Cloud Accumulation**
 ```typescript
@@ -281,7 +281,7 @@ class SceneManager {
 }
 ```
 - [✅] Create base Three.js scene setup
-- [ ] Implement height-based color shader
+- [✅] Implement height-based color shader (vertex colors)
 - [✅] Add scene lighting and helpers
 - [✅] Create render loop
 
@@ -347,10 +347,10 @@ function FirstPersonView({ currentData }) {
   return <div ref={mountRef} style={{ width: '100%', height: '100%' }} />;
 }
 ```
-- [ ] Create first-person camera setup
-- [ ] Implement point cloud rendering
-- [ ] Add camera position updates from GPS
-- [ ] Implement height-based coloring
+- [✅] Create first-person camera setup
+- [✅] Implement point cloud rendering
+- [✅] Add camera position updates from GPS
+- [✅] Implement height-based coloring
 
 #### **Task 3.2: Third-Person World View**
 ```typescript
@@ -412,9 +412,9 @@ function GroundTruthView({ terrain, vehicle }) {
 }
 ```
 - [✅] Render terrain mesh directly (no fetching needed)
-- [ ] Add vehicle visualization
+- [✅] Add vehicle visualization
 - [✅] Implement orbit camera controls
-- [ ] Update vehicle position in real-time
+- [✅] Update vehicle position in real-time
 
 ---
 
@@ -481,15 +481,15 @@ function ControlPanel({ onViewChange, stats }) {
   justify-content: space-between;
 }
 ```
-- [ ] Create responsive layout
-- [ ] Style control panel
+- [✅] Create responsive layout
+- [✅] Style control panel
 - [ ] Add loading states
 - [ ] Implement error handling
 
 #### **Task 4.3: Performance Optimization**
 - [ ] Implement point cloud decimation for large datasets
 - [ ] Add frustum culling for world view
-- [ ] Use BufferGeometry for efficiency
+- [✅] Use BufferGeometry for efficiency
 - [ ] Add FPS counter and performance stats
 
 ---
